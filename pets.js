@@ -7,14 +7,16 @@ const rpc=async(n,b)=>{if(/^(pet_(get|add|update|delete)|event_delete)$/.test(n)
 document.head.append($('style',{textContent:`#pets{position:fixed;inset:var(--top,70px) 0 0;z-index:9000;overflow:auto;background:#090d0c;color:#e8f0ee;padding:16px;direction:rtl}
 #pets>div{max-width:560px;margin:auto;display:grid;gap:12px}.pc input,.pc select,.pc textarea,.pc button,.pc a.b{font:inherit;padding:10px 12px;border-radius:12px;border:1px solid #2d4a45;background:#13201e;color:#e8f0ee;text-align:center;cursor:pointer}
 .pc [hidden]{display:none!important}.pc .main{background:#0f766e}.pc .del{color:#fca5a5}.pc .card{border:1px solid #2d4a45;border-radius:16px;padding:12px;display:grid;gap:8px;white-space:pre-wrap}.pc .row{display:flex;flex-wrap:wrap;gap:8px}.pc .row>*{flex:1}
-@media(max-width:480px){#pc-tab span{display:none}}#pc-tab{padding:8px 12px;border-radius:24px;border:1px solid #2d4a45;white-space:nowrap}
+@media(max-width:480px){#pc-tab span{display:none}#root header nav{padding-inline:10px;gap:6px}#root header nav>a{flex:0 0 auto}#root header nav>a>span{gap:6px}#root header nav>div{gap:6px;flex:0 0 auto}#root header .pc-logo{height:32px!important}#root header .pc-credit{font-size:8px!important;letter-spacing:0!important}#root header nav>div .btn{padding-inline:10px!important}}
+@media(max-width:360px){#root header nav{padding-inline:6px;gap:4px}#root header nav>div{gap:4px}#root header .pc-logo{height:28px!important}#root header .pc-credit{font-size:7px!important}#pc-tab{padding:8px!important}#root header nav>div .btn{padding-inline:7px!important}}
+html.on-pets,html.on-pets body{overflow:hidden}#pets{overscroll-behavior:contain}#pc-tab{padding:8px 12px;border-radius:24px;border:1px solid #2d4a45;white-space:nowrap}
 #pc-add{position:fixed;top:var(--top,70px);inset-inline:8px;z-index:9500;background:#13201e;color:#fff;border:2px solid #0f766e;border-radius:14px;padding:10px;display:flex;gap:8px;direction:rtl;flex-wrap:wrap;align-items:center}
 a[href="#/booking"][style*="fixed"]{display:none!important}html.on-booking .al-dl-float,html.on-pets .al-dl-float{display:none!important}`}));
 const btn=(t,fn,c='')=>$('button',{type:'button',textContent:t,className:c,onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{await fn()}catch(x){alert('حصل خطأ: '+(x?.message||'جرب تاني'))}b.disabled=false}});
 const link=(t,href,c='')=>$('a',{textContent:t,href,className:'b '+c});
 const card=(...k)=>$('div',{className:'card'},...k),row=(...k)=>$('div',{className:'row'},...k);
 const input=(ph,v='')=>$('input',{placeholder:ph,value:v});
-let box,tab='الكل';
+let box,tab='الكل',shown='';
 function clinic(){const r=row();if(PC.phone)r.append(link('🚑 طوارئ العيادة','tel:'+PC.phone));if(PC.whatsapp)r.append(link('💬 واتساب','https://wa.me/'+PC.whatsapp));if(PC.map)r.append(link('📍 مكاننا',PC.map));return r}
 const form=(p={})=>{const n=input('اسم الحيوان',p.name||''),a=input('السن',p.age||''),w=input('الوزن',p.weight||''),sp=$('select',{},$('option',{value:'cat',textContent:'قطة'}),$('option',{value:'dog',textContent:'كلب'}));sp.value=p.species||'cat';return{els:[n,sp,a,w],val:()=>{if(!n.value.trim())throw alert('اكتب الاسم');return{p_name:n.value,p_species:sp.value,p_age:a.value,p_weight:w.value}}}};
 const me=()=>{try{return JSON.parse(get('pc-me'))}catch{return null}};
@@ -33,11 +35,11 @@ function start(){if(me())return home();
  two.append(info,code,btn('✅ تأكيد ودخول',async()=>{const token=await rpc('otp_verify',{p_phone:phone,p_code:phoneFix(code.value),p_owner:n.value.trim()});if(!token)return alert('الرمز غلط أو انتهى');set('pc-me',JSON.stringify({token,owner:n.value.trim(),phone}));await home()},'main'),
   $('small',{textContent:'الرمز صالح 5 دقايق. لو موصلش، اتأكد إن الرقم عليه واتساب.'}),btn('🔁 ابعت الرمز تاني',send),btn('✏️ غير الرقم',()=>{two.hidden=true;one.hidden=false}));
  box.replaceChildren($('h2',{textContent:'🐾 دخول صاحب الحيوان'}),one,two,clinic())}
-async function home(){set('pc-pet','');const list=await mine();if(!list){set('pc-me','');return start()}if(!box)return;const n=form();
+async function home(){const moved=shown!=='home';set('pc-pet','');const list=await mine();if(!list){set('pc-me','');return start()}if(!box)return;const n=form();
  box.replaceChildren($('h2',{textContent:'أهلاً '+me().owner}),row(link('📷 افحص','#/scanner','main'),link('📅 احجز','#/booking')),
   ...list.map(p=>btn((p.species==='cat'?'🐱 ':'🐶 ')+p.name,()=>show(p.code))),
   $('details',{open:!list.length},$('summary',{textContent:'➕ ضيف حيوان'}),card(...n.els,btn('حفظ',async()=>{const m=me();await show(await rpc('pet_new',{p_token:m.token,...n.val()}))},'main'))),
-  clinic(),btn('خروج',logout))}
+  clinic(),btn('خروج',logout));if(moved)box.parentElement.scrollTop=0;shown='home'}
 async function show(code=get('pc-pet')){
  if(!code)return start();
  const p=await rpc('pet_get',{p_code:code});if(!p){set('pc-pet','');return start()}
@@ -57,7 +59,7 @@ async function show(code=get('pc-pet')){
   ...(scan?[btn('➕ ضيف آخر فحص للملف',()=>add('فحص',scan))]:[]),
   card(kind,note,btn('إضافة',()=>add(kind.value,note.value),'main')),tabs,
   ...p.events.filter(e=>tab==='الكل'||e.kind===tab).map(e=>card(`${e.kind} · ${new Date(e.at).toLocaleDateString('ar-EG')}\n${e.note}`,btn('🗑 مسح',async()=>{if(!confirm('تمسح السطر ده؟'))return;await rpc('event_delete',{p_code:p.code,p_id:e.id});await again()},'del'))),
-  clinic())}
+  clinic());if(shown!==p.code)box.parentElement.scrollTop=0;shown=p.code}
 // بطاقة QR للطوق
 const qrLib=()=>window.qrcode?Promise.resolve():new Promise((ok,no)=>document.head.append($('script',{src:'qr.js',onload:ok,onerror:e=>{e.target.remove();no(Error('ملف qr.js مش مرفوع على الموقع'))}})));
 function tagBox(p){const ph=input('الرقم اللي هيظهر للي يلاقيه',me().phone||'');ph.type='tel';const out=card();out.hidden=true;
@@ -88,7 +90,7 @@ function place(){const h=document.querySelector('#root header');if(!h)return;doc
 async function open(){const b=box;b.replaceChildren('⏳ بيحمل...');try{await(get('pc-pet')&&me()?show():start())}catch(e){if(box!==b)return;
  b.replaceChildren(card($('b',{textContent:'الصفحة مقدرتش تحمل بياناتك'}),$('small',{dir:'ltr',textContent:String(e?.message||e)})),btn('🔁 جرب تاني',open,'main'),btn('تسجيل دخول من جديد',logout))}}
 function route(){const h=location.hash;document.documentElement.classList.toggle('on-booking',h.startsWith('#/booking'));document.documentElement.classList.toggle('on-pets',h==='#/pets');
- document.getElementById('pets')?.remove();box=null;place();
+ document.getElementById('pets')?.remove();box=null;shown='';place();
  if(h==='#/pets'){box=$('div',{className:'pc'});document.body.append($('div',{id:'pets'},box));open()}}
 new MutationObserver(place).observe(document.body,{childList:true,subtree:true});
 addEventListener('hashchange',route);route();
@@ -212,3 +214,8 @@ window.pcExtra=(p,token)=>[journey(p,token),health(p,token)];
 window.pcAdmin=(code,token)=>panel('📸 رحلة العلاج',async body=>{const list=await rpc('admin_journey',{p_token:token,p_code:code})||[];
  body.replaceChildren(...(list.length?[...compareView(list),...list.map(x=>$('div',{className:'card'},pic(x,'صورة'),verdict(x)))]:['مفيش صور لسه']))});
 })();
+
+// جوه التطبيق المتثبت: مفيش داعي لأي زرار تحميل
+(()=>{let app=matchMedia('(display-mode: standalone),(display-mode: fullscreen),(display-mode: minimal-ui)').matches&&!document.fullscreenElement||navigator.standalone===true||document.referrer.startsWith('android-app://');
+try{if(app)sessionStorage.setItem('pc-app','1');else app=sessionStorage.getItem('pc-app')==='1'}catch{}
+if(app)document.head.append(Object.assign(document.createElement('style'),{textContent:'.al-dl,.al-dl-float,a[download="PetCare.apk"]{display:none!important}'}))})();
